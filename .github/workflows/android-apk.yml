@@ -1,0 +1,63 @@
+name: Construir PhysicsTrack APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Preparar Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Extraer proyecto Android
+        run: |
+          if [ ! -f "ParabolaLabAndroid.zip" ]; then
+            echo "ERROR: No se encontró ParabolaLabAndroid.zip"
+            ls -la
+            exit 1
+          fi
+
+          mkdir -p extracted
+          unzip -q ParabolaLabAndroid.zip -d extracted
+
+          if [ ! -f "extracted/ParabolaLabAndroid/settings.gradle" ]; then
+            echo "ERROR: No se encontró settings.gradle"
+            find extracted -maxdepth 4 -type f
+            exit 1
+          fi
+
+          echo "Proyecto extraído correctamente"
+
+      - name: Compilar aplicación Android
+        run: |
+          gradle --no-daemon \
+            -p extracted/ParabolaLabAndroid \
+            :app:assembleDebug
+
+      - name: Guardar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PhysicsTrack-APK
+          path: extracted/ParabolaLabAndroid/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
